@@ -3,6 +3,7 @@ package com.kalendar.app.ui.eventview
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
@@ -108,7 +109,7 @@ fun EventsListScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     groupedEvents.forEach { (date, events) ->
-                        item(key = "header_$date") {
+                        item(key = "header_$date", contentType = "header") {
                             val isToday = date == today
                             Text(
                                 text = if (isToday) "TODAY" else DateUtils.formatDate(date).uppercase(),
@@ -119,15 +120,25 @@ fun EventsListScreen(
                                 ),
                                 color = if (isToday) BrandBlue
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                modifier = Modifier.padding(
-                                    start = 4.dp,
-                                    top = 16.dp,
-                                    bottom = 4.dp
-                                )
+                                modifier = Modifier
+                                    .animateItem(
+                                        placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                                        fadeInSpec = null,
+                                        fadeOutSpec = null
+                                    )
+                                    .padding(
+                                        start = 4.dp,
+                                        top = 16.dp,
+                                        bottom = 4.dp
+                                    )
                             )
                         }
 
-                        items(events, key = { it.id }) { event ->
+                        items(
+                            items = events,
+                            key = { it.id },
+                            contentType = { "event" }
+                        ) { event ->
                             val calendarColor = uiState.calendars[event.calendarId]?.let {
                                 Color(it.color)
                             } ?: BrandBlue
@@ -135,7 +146,12 @@ fun EventsListScreen(
                             EventCard(
                                 event = event,
                                 calendarColor = calendarColor,
-                                onClick = { onEventClick(event.id) }
+                                onClick = { onEventClick(event.id) },
+                                modifier = Modifier.animateItem(
+                                    placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                                    fadeInSpec = null,
+                                    fadeOutSpec = null
+                                )
                             )
                         }
                     }

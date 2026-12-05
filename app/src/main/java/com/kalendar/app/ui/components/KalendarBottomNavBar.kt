@@ -1,6 +1,7 @@
 package com.kalendar.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,11 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kalendar.app.ui.theme.Motion
 import java.time.LocalDate
 
 data class BottomNavItem(
@@ -109,10 +112,19 @@ fun KalendarBottomNavBar(
                     animationSpec = tween(durationMillis = 200),
                     label = "navColor"
                 )
+                val itemScale = animateFloatAsState(
+                    targetValue = if (isSelected) 1f else 0.92f,
+                    animationSpec = Motion.settleSpring,
+                    label = "navItemScale"
+                )
 
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
+                        .graphicsLayer {
+                            scaleX = itemScale.value
+                            scaleY = itemScale.value
+                        }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null

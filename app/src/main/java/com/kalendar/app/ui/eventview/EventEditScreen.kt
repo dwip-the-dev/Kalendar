@@ -2,6 +2,13 @@ package com.kalendar.app.ui.eventview
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalendar.app.data.local.entity.ReminderTime
 import com.kalendar.app.data.local.entity.RepeatRule
 import com.kalendar.app.ui.theme.BrandBlue
+import com.kalendar.app.ui.theme.Motion
 import com.kalendar.app.util.DateUtils
 import java.time.LocalDate
 import java.time.LocalTime
@@ -473,6 +482,14 @@ fun EventEditScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
+        var contentVisible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { contentVisible = true }
+
+        AnimatedVisibility(
+            visible = contentVisible,
+            enter = fadeIn(tween(durationMillis = 260)) +
+                    slideInVertically(tween(durationMillis = 320)) { it / 14 }
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -523,13 +540,32 @@ fun EventEditScreen(
             ) {
                 items(eventTypeOptions) { option ->
                     val isSelected = uiState.eventType == option.label
+                    val chipColor by animateColorAsState(
+                        targetValue = if (isSelected) BrandBlue else MaterialTheme.colorScheme.surface,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "chipColor"
+                    )
+                    val chipContentColor by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "chipContent"
+                    )
+                    val chipScale = animateFloatAsState(
+                        targetValue = if (isSelected) 1.06f else 1f,
+                        animationSpec = Motion.pressSpring,
+                        label = "chipScale"
+                    )
                     Surface(
                         modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = chipScale.value
+                                scaleY = chipScale.value
+                            }
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { viewModel.updateEventType(option.label) },
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) BrandBlue else MaterialTheme.colorScheme.surface,
-                        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                        color = chipColor,
+                        contentColor = chipContentColor
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -909,6 +945,7 @@ fun EventEditScreen(
             }
 
             Spacer(modifier = Modifier.height(40.dp))
+        }
         }
     }
 }

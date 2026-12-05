@@ -1,6 +1,10 @@
 package com.kalendar.app.ui.eventview
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +30,7 @@ import com.kalendar.app.data.local.entity.ReminderTime
 import com.kalendar.app.data.local.entity.RepeatRule
 import com.kalendar.app.ui.theme.BrandBlue
 import com.kalendar.app.util.DateUtils
+import kotlinx.coroutines.delay
 
 /**
  * Event Detail Screen with full details, guests, event type, and share action.
@@ -208,7 +213,8 @@ fun EventDetailScreen(
                         icon = Icons.Filled.Circle,
                         iconTint = Color(calendar.color),
                         label = "Calendar",
-                        value = calendar.name
+                        value = calendar.name,
+                        index = 0
                     )
                 }
 
@@ -217,7 +223,8 @@ fun EventDetailScreen(
                     DetailRow(
                         icon = Icons.Filled.People,
                         label = "Guests",
-                        value = event.guests
+                        value = event.guests,
+                        index = 1
                     )
                 }
 
@@ -226,7 +233,8 @@ fun EventDetailScreen(
                     DetailRow(
                         icon = Icons.Filled.Language,
                         label = "Time Zone",
-                        value = event.timeZone
+                        value = event.timeZone,
+                        index = 2
                     )
                 }
 
@@ -235,7 +243,8 @@ fun EventDetailScreen(
                     DetailRow(
                         icon = Icons.Filled.LocationOn,
                         label = "Location",
-                        value = event.location
+                        value = event.location,
+                        index = 3
                     )
                 }
 
@@ -244,7 +253,8 @@ fun EventDetailScreen(
                     DetailRow(
                         icon = Icons.Filled.Description,
                         label = "Notes",
-                        value = event.description
+                        value = event.description,
+                        index = 4
                     )
                 }
 
@@ -258,7 +268,8 @@ fun EventDetailScreen(
                         RepeatRule.WEEKLY -> "Weekly"
                         RepeatRule.MONTHLY -> "Monthly"
                         RepeatRule.YEARLY -> "Yearly"
-                    }
+                    },
+                    index = 5
                 )
 
                 // Reminder
@@ -272,7 +283,8 @@ fun EventDetailScreen(
                         ReminderTime.MINUTES_30 -> "30 minutes before"
                         ReminderTime.HOURS_1 -> "1 hour before"
                         ReminderTime.DAYS_1 -> "1 day before"
-                    }
+                    },
+                    index = 6
                 )
 
                 Spacer(modifier = Modifier.height(32.dp))
@@ -293,33 +305,47 @@ private fun DetailRow(
     icon: ImageVector,
     label: String,
     value: String,
-    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    index: Int = 0
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.Top
+    // Staggered entrance: rows ripple in one after another when the event loads.
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(index * 35L)
+        visible = true
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(durationMillis = 220)) +
+                slideInVertically(tween(durationMillis = 280)) { it / 4 }
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = iconTint,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

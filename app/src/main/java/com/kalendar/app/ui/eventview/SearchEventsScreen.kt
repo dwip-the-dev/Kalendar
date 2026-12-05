@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -124,7 +125,11 @@ fun SearchEventsScreen(
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(filteredEvents, key = { it.id }) { event ->
+                    items(
+                        items = filteredEvents,
+                        key = { it.id },
+                        contentType = { "event" }
+                    ) { event ->
                         val calendarColor = uiState.calendars[event.calendarId]?.let {
                             Color(it.color)
                         } ?: BrandBlue
@@ -132,7 +137,12 @@ fun SearchEventsScreen(
                         EventCard(
                             event = event,
                             calendarColor = calendarColor,
-                            onClick = { onEventClick(event.id) }
+                            onClick = { onEventClick(event.id) },
+                            modifier = Modifier.animateItem(
+                                placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                                fadeInSpec = null,
+                                fadeOutSpec = null
+                            )
                         )
                     }
                 }

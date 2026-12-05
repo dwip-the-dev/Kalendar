@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import com.kalendar.app.ui.components.HeroImage
 import com.kalendar.app.ui.theme.BrandBlue
 import com.kalendar.app.ui.theme.frostedPill
 import com.kalendar.app.ui.theme.glassmorphic
+import com.kalendar.app.ui.theme.pagerDepth
 import com.kalendar.app.util.DateUtils
 import com.kalendar.app.util.withoutDuplicates
 import kotlinx.coroutines.Dispatchers
@@ -136,9 +138,9 @@ fun DayViewScreen(
         }
     }
 
-    // Pulse animation for event indicator dot
+    // Pulse animation for event indicator dot (read on the render thread)
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
+    val pulseScale = infiniteTransition.animateFloat(
         initialValue = 1f,
         targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
@@ -216,7 +218,11 @@ fun DayViewScreen(
                             .heightIn(max = 380.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(currentDayEvents, key = { it.id }) { event ->
+                        items(
+                            items = currentDayEvents,
+                            key = { it.id },
+                            contentType = { "event" }
+                        ) { event ->
                             val calColor = uiState.calendars[event.calendarId]?.let { Color(it.color) } ?: BrandBlue
                             EventCard(
                                 event = event,
@@ -224,7 +230,12 @@ fun DayViewScreen(
                                 onClick = {
                                     showEventsSheet = false
                                     onEventClick(event.id)
-                                }
+                                },
+                                modifier = Modifier.animateItem(
+                                    placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                                    fadeInSpec = null,
+                                    fadeOutSpec = null
+                                )
                             )
                         }
                     }
@@ -412,6 +423,10 @@ fun DayViewScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .pagerDepth {
+                        (pagerState.currentPage - page).toFloat() +
+                                pagerState.currentPageOffsetFraction
+                    }
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
@@ -454,7 +469,10 @@ fun DayViewScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
-                                        .scale(pulseScale)
+                                        .graphicsLayer {
+                                            scaleX = pulseScale.value
+                                            scaleY = pulseScale.value
+                                        }
                                         .clip(CircleShape)
                                         .background(Color(0xFFE53935))
                                 )

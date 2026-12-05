@@ -2,6 +2,14 @@ package com.kalendar.app.ui.yearview
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -22,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kalendar.app.ui.theme.BrandBlue
+import com.kalendar.app.ui.theme.pagerDepth
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -89,14 +98,29 @@ fun YearViewScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = currentDisplayedYear.toString(),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 32.sp
-                        ),
-                        color = onBackgroundColor
-                    )
+                    AnimatedContent(
+                        targetState = currentDisplayedYear,
+                        transitionSpec = {
+                            (fadeIn(tween(durationMillis = 220)) +
+                                    slideInVertically(
+                                        tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                                    ) { it / 3 })
+                                .togetherWith(
+                                    fadeOut(tween(durationMillis = 140)) +
+                                            slideOutVertically(tween(durationMillis = 160)) { -it / 3 }
+                                )
+                        },
+                        label = "yearTitle"
+                    ) { year ->
+                        Text(
+                            text = year.toString(),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 32.sp
+                            ),
+                            color = onBackgroundColor
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = onCreateEvent) {
@@ -154,6 +178,10 @@ fun YearViewScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
+                                    .pagerDepth {
+                                        (pagerState.currentPage - page).toFloat() +
+                                                pagerState.currentPageOffsetFraction
+                                    }
                             )
                         }
                     }
@@ -282,6 +310,7 @@ private fun MiniMonthCanvas(
             val headerY = with(density) { 28.dp.toPx() }
             val daysStartY = with(density) { 42.dp.toPx() }
             val rowHeight = with(density) { 13.5.dp.toPx() }
+            val todayCircleOffsetY = with(density) { 3.dp.toPx() }
 
             // 1. Draw Month Title
             nativeCanvas.drawText(monthData.monthName, 2f, titleY, titlePaint)
@@ -306,7 +335,7 @@ private fun MiniMonthCanvas(
                 val isToday = isCurrentMonthOfToday && day == today.dayOfMonth
 
                 if (isToday) {
-                    val circleY = y - with(density) { 3.dp.toPx() }
+                    val circleY = y - todayCircleOffsetY
                     nativeCanvas.drawCircle(x, circleY, todayRadiusPx, todayBgPaint)
                     nativeCanvas.drawText(day.toString(), x, y, todayTextPaint)
                 } else {

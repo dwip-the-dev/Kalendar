@@ -105,8 +105,22 @@ fun KalendarNavigation(
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.padding(paddingValues),
-            enterTransition = { fadeIn(animationSpec = tween(200)) },
-            exitTransition = { fadeOut(animationSpec = tween(150)) }
+            enterTransition = {
+                fadeIn(animationSpec = tween(220)) +
+                        slideInHorizontally(animationSpec = tween(280)) { it / 10 }
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(160)) +
+                        slideOutHorizontally(animationSpec = tween(220)) { -it / 10 }
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(220)) +
+                        slideInHorizontally(animationSpec = tween(280)) { -it / 10 }
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(160)) +
+                        slideOutHorizontally(animationSpec = tween(220)) { it / 10 }
+            }
         ) {
             // Day View (Mockup #1 & #5)
             composable(Routes.DAY_VIEW) {

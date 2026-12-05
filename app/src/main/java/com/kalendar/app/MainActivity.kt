@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        requestHighestRefreshRate()
 
         parseIntentAction(intent)
 
@@ -124,6 +125,30 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         parseIntentAction(intent)
+    }
+
+    /**
+     * Request the highest available display refresh rate (e.g. 120 Hz) so the
+     * animation-heavy Compose UI renders at the device's full frame rate.
+     * Safe no-op on devices/displays that do not expose additional modes.
+     */
+    private fun requestHighestRefreshRate() {
+        try {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+            val bestMode = display.supportedModes.maxByOrNull { it.refreshRate } ?: return
+            val attrs = window.attributes
+            if (attrs.preferredDisplayModeId != bestMode.modeId) {
+                attrs.preferredDisplayModeId = bestMode.modeId
+                window.attributes = attrs
+            }
+        } catch (_: Throwable) {
+            // Not all devices allow explicit display mode selection.
+        }
     }
 
     private fun parseIntentAction(intent: Intent?) {

@@ -3,6 +3,16 @@ package com.kalendar.app.ui.monthview
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -30,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalendar.app.ui.components.EventCard
 import com.kalendar.app.ui.theme.BrandBlue
+import com.kalendar.app.ui.theme.pagerDepth
 import com.kalendar.app.util.DateUtils
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -85,14 +96,29 @@ fun MonthViewScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "${activeMonth.year} / ${activeMonth.monthValue}",
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 32.sp
-                        ),
-                        color = onBackgroundColor
-                    )
+                    AnimatedContent(
+                        targetState = activeMonth,
+                        transitionSpec = {
+                            (fadeIn(tween(durationMillis = 220)) +
+                                    slideInVertically(
+                                        tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                                    ) { it / 3 })
+                                .togetherWith(
+                                    fadeOut(tween(durationMillis = 140)) +
+                                            slideOutVertically(tween(durationMillis = 160)) { -it / 3 }
+                                )
+                        },
+                        label = "monthTitle"
+                    ) { month ->
+                        Text(
+                            text = "${month.year} / ${month.monthValue}",
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 32.sp
+                            ),
+                            color = onBackgroundColor
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = { onCreateEvent(uiState.selectedDate) }) {
@@ -139,6 +165,10 @@ fun MonthViewScreen(
                     },
                     modifier = Modifier
                         .fillMaxSize()
+                        .pagerDepth {
+                            (pagerState.currentPage - page).toFloat() +
+                                    pagerState.currentPageOffsetFraction
+                        }
                         .padding(horizontal = 16.dp, vertical = 2.dp)
                 )
             }
@@ -186,7 +216,12 @@ fun MonthViewScreen(
                         EventCard(
                             event = event,
                             calendarColor = calColor,
-                            onClick = { onEventClick(event.id) }
+                            onClick = { onEventClick(event.id) },
+                            modifier = Modifier.animateItem(
+                                placementSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                                fadeInSpec = null,
+                                fadeOutSpec = null
+                            )
                         )
                     }
                 }
@@ -329,6 +364,13 @@ private fun FullMonthCanvas(
 
     val selectionRect = remember { RectF() }
 
+    // Springy pop whenever the selected day changes
+    val selectionPop = remember { Animatable(1f) }
+    LaunchedEffect(selectedDate) {
+        selectionPop.snapTo(0.78f)
+        selectionPop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 900f))
+    }
+
     Canvas(
         modifier = modifier
             .pointerInput(yearMonth) {
@@ -354,16 +396,18 @@ private fun FullMonthCanvas(
             val nativeCanvas = canvas.nativeCanvas
             val cellWidth = size.width / 7f
 
-            val headerY = with(density) { 18.dp.toPx() }
+            val weekdayHeadersY = with(density) { 18.dp.toPx() }
             val daysStartY = with(density) { 34.dp.toPx() }
             val rowHeight = with(density) { 43.dp.toPx() }
             val textVerticalOffset = with(density) { 5.dp.toPx() }
+            val eventDotOffsetY = with(density) { 13.dp.toPx() }
+            val selectionRadius = selectionRadiusPx * selectionPop.value
 
             // 1. Draw Weekday Headers
             for (i in 0..6) {
                 val x = (i + 0.5f) * cellWidth
                 val paint = if (i == 0) sundayWeekdayPaint else weekdayPaint
-                nativeCanvas.drawText(weekdays[i], x, headerY, paint)
+                nativeCanvas.drawText(weekdays[i], x, weekdayHeadersY, paint)
             }
 
             // 2. Draw 7-Column Days Grid
@@ -388,10 +432,10 @@ private fun FullMonthCanvas(
 
                 if (isSelected) {
                     selectionRect.set(
-                        centerX - selectionRadiusPx,
-                        centerY - selectionRadiusPx,
-                        centerX + selectionRadiusPx,
-                        centerY + selectionRadiusPx
+                        centerX - selectionRadius,
+                        centerY - selectionRadius,
+                        centerX + selectionRadius,
+                        centerY + selectionRadius
                     )
                     // Filled selection background with rounded corners
                     nativeCanvas.drawRoundRect(
@@ -419,7 +463,7 @@ private fun FullMonthCanvas(
 
                 // Draw event indicator dot
                 if (hasEvents) {
-                    val dotY = centerY + with(density) { 13.dp.toPx() }
+                    val dotY = centerY + eventDotOffsetY
                     val dotPaint = if (isSelected) selectedEventDotPaint else eventDotPaint
                     nativeCanvas.drawCircle(centerX, dotY, eventDotRadiusPx, dotPaint)
                 }
