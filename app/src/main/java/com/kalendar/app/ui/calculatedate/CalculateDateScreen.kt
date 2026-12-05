@@ -7,6 +7,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -17,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kalendar.app.ui.components.KalendarDatePickerDialog
 import com.kalendar.app.ui.theme.BrandBlue
+import com.kalendar.app.ui.theme.Motion
 import com.kalendar.app.ui.theme.glassmorphic
 import com.kalendar.app.util.DateUtils
 import java.time.LocalDate
@@ -411,33 +421,45 @@ fun CalculateDateScreen(
                 }
             }
 
-            // Calculation Result Display
-            calculatedResult?.let { result ->
-                Spacer(modifier = Modifier.height(28.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassmorphic(shape = RoundedCornerShape(16.dp), containerAlpha = 0.85f, borderAlpha = 0.25f)
-                        .padding(20.dp)
-                ) {
+            // Calculation Result Display (animated reveal + swap)
+            AnimatedContent(
+                targetState = calculatedResult,
+                transitionSpec = {
+                    (fadeIn(tween(durationMillis = 240)) +
+                            slideInVertically(tween(durationMillis = 300)) { it / 4 })
+                        .togetherWith(fadeOut(tween(durationMillis = 140)))
+                },
+                label = "calculationResult"
+            ) { result ->
+                if (result != null) {
                     Column {
-                        Text(
-                            text = "RESULT",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            ),
-                            color = BrandBlue
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = result,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 18.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Spacer(modifier = Modifier.height(28.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassmorphic(shape = RoundedCornerShape(16.dp), containerAlpha = 0.85f, borderAlpha = 0.25f)
+                                .padding(20.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    text = "RESULT",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = BrandBlue
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = result,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 18.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -452,14 +474,32 @@ private fun SegmentedPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val background by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        animationSpec = tween(durationMillis = 220),
+        label = "pillBackground"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 220),
+        label = "pillText"
+    )
+    val pillScale = animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0.95f,
+        animationSpec = Motion.settleSpring,
+        label = "pillScale"
+    )
+
     Box(
         modifier = modifier
             .fillMaxHeight()
+            .graphicsLayer {
+                scaleX = pillScale.value
+                scaleY = pillScale.value
+            }
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (isSelected) MaterialTheme.colorScheme.surface
-                else Color.Transparent
-            )
+            .background(background)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -469,8 +509,7 @@ private fun SegmentedPill(
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 fontSize = 13.sp
             ),
-            color = if (isSelected) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurfaceVariant
+            color = textColor
         )
     }
 }

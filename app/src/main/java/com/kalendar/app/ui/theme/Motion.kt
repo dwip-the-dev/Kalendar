@@ -56,9 +56,9 @@ object Motion {
  * 120 Hz fling.
  */
 fun Modifier.pagerDepth(
-    offset: () -> Float,
     maxScaleReduction: Float = 0.07f,
-    minAlpha: Float = 0.6f
+    minAlpha: Float = 0.6f,
+    offset: () -> Float
 ): Modifier = graphicsLayer {
     val distance = abs(offset()).coerceIn(0f, 1f)
     val scale = 1f - maxScaleReduction * distance

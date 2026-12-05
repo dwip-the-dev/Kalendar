@@ -2,6 +2,12 @@ package com.kalendar.app.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,12 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kalendar.app.ui.theme.BrandBlue
+import com.kalendar.app.ui.theme.Motion
 import com.kalendar.app.ui.theme.ThemeMode
 import com.kalendar.app.ui.theme.glassmorphic
 import com.kalendar.app.util.NotificationHelper
@@ -475,6 +483,14 @@ fun SettingsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
+        var contentVisible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { contentVisible = true }
+
+        AnimatedVisibility(
+            visible = contentVisible,
+            enter = fadeIn(tween(durationMillis = 260)) +
+                    slideInVertically(tween(durationMillis = 320)) { it / 14 }
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -885,6 +901,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(40.dp))
         }
+        }
     }
 }
 
@@ -921,15 +938,35 @@ private fun ThemePill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        animationSpec = tween(durationMillis = 220),
+        label = "themePillBackground"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 220),
+        label = "themePillContent"
+    )
+    val pillScale = animateFloatAsState(
+        targetValue = if (isSelected) 1.04f else 1f,
+        animationSpec = Motion.pressSpring,
+        label = "themePillScale"
+    )
+
     Surface(
         modifier = modifier
             .height(42.dp)
+            .graphicsLayer {
+                scaleX = pillScale.value
+                scaleY = pillScale.value
+            }
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        contentColor = if (isSelected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.onSurfaceVariant
+        color = containerColor,
+        contentColor = contentColor
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
