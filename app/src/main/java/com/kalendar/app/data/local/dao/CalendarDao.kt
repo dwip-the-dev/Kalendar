@@ -19,6 +19,9 @@ interface CalendarDao {
     @Query("SELECT * FROM calendars WHERE isVisible = 1 ORDER BY isPrimary DESC, name ASC")
     fun getVisibleCalendars(): Flow<List<CalendarEntity>>
 
+    @Query("SELECT id FROM calendars WHERE isVisible = 1")
+    suspend fun getVisibleCalendarIds(): List<Long>
+
     @Query("SELECT * FROM calendars WHERE id = :id")
     suspend fun getCalendarById(id: Long): CalendarEntity?
 

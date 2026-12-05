@@ -3,6 +3,7 @@
 <div align="center">
 
 [![Android](https://img.shields.io/badge/Platform-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://android.com)
+[![Build APK](https://github.com/dwip-the-dev/Kalendar/actions/workflows/build-apk.yml/badge.svg)](https://github.com/dwip-the-dev/Kalendar/actions/workflows/build-apk.yml)
 [![Version: v1.1](https://img.shields.io/badge/Version-v1.1-brightgreen.svg?style=for-the-badge)](https://github.com/dwip-the-dev/Kalendar/releases)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin%202.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -74,6 +75,18 @@ The compiled APK will be located at:
 ```
 app/build/outputs/apk/debug/app-debug.apk
 ```
+
+### GitHub Actions Builds
+All APKs are built in CI — no local Android SDK setup required:
+
+- **Every push / pull request** triggers the `Build APK` workflow and uploads a
+  debug APK as a downloadable artifact (`Actions → Build APK → Artifacts`).
+- **Every `v*` tag** builds a signed release APK and attaches it to a GitHub
+  Release. Signing is read from repository secrets:
+  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+- `PEXELS_API_KEY` can optionally be added as a secret to enable hero images
+  in CI builds.
 
 ---
 

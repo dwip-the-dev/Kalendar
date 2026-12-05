@@ -2,11 +2,15 @@ package com.kalendar.app
 
 import android.app.Application
 import com.kalendar.app.data.local.KalendarDatabase
+import com.kalendar.app.data.repository.EventRepository
 import com.kalendar.app.data.sync.SyncWorker
 import com.kalendar.app.util.DynamicIconManager
 import com.kalendar.app.util.HeroImageManager
 import com.kalendar.app.util.NotificationHelper
 import com.kalendar.app.widget.WidgetUpdateHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Application class for Kalendar Calendar.
@@ -23,6 +27,16 @@ class KalendarApp : Application() {
 
         // Initialize database
         database = KalendarDatabase.getInstance(this)
+
+        // One-time cleanup: collapse duplicate events left behind by older versions
+        CoroutineScope(Dispatchers.IO).launch {
+            val removedIds = EventRepository(database.eventDao(), database.calendarDao())
+                .removeDuplicateEvents()
+            if (removedIds.isNotEmpty()) {
+                removedIds.forEach { NotificationHelper.cancelEventReminder(this@KalendarApp, it) }
+                WidgetUpdateHelper.updateAllWidgets(this@KalendarApp)
+            }
+        }
 
         // Schedule periodic sync with Google Calendar
         SyncWorker.schedule(this)

@@ -42,6 +42,18 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KALENDAR_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KALENDAR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KALENDAR_KEY_ALIAS")
+                keyPassword = System.getenv("KALENDAR_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -50,6 +62,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Signing is provided by CI (GitHub Actions) through environment
+            // variables. Local builds without them produce an unsigned APK.
+            val keystorePath = System.getenv("KALENDAR_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false

@@ -17,7 +17,12 @@ import com.kalendar.app.data.local.entity.EventEntity
 import com.kalendar.app.data.local.entity.PendingAction
 import com.kalendar.app.data.local.entity.ReminderTime
 import com.kalendar.app.data.local.entity.RepeatRule
+import com.kalendar.app.data.repository.EventRepository
+import com.kalendar.app.util.EventDeduplicator
+import com.kalendar.app.util.NotificationHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,6 +34,14 @@ object DeviceCalendarManager {
 
     private const val TAG = "DeviceCalendarManager"
 
+    /**
+     * Serialises device calendar imports. Activity recreation (rotation),
+     * the permission callback and the periodic worker could previously run
+     * this code concurrently: both calls would see an event as "not present"
+     * and insert it, producing duplicate rows for the same event.
+     */
+    private val syncMutex = Mutex()
+
     fun hasCalendarPermissions(context: Context): Boolean {
         val read = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
         val write = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -39,9 +52,15 @@ object DeviceCalendarManager {
      * Auto-fetches all accounts and calendars from device's CalendarContract into Room database.
      */
     suspend fun syncDeviceCalendars(context: Context) = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            syncDeviceCalendarsLocked(context)
+        }
+    }
+
+    private suspend fun syncDeviceCalendarsLocked(context: Context) {
         if (!hasCalendarPermissions(context)) {
             Log.d(TAG, "Calendar permissions not granted, skipping device calendar sync")
-            return@withContext
+            return
         }
 
         try {
@@ -51,6 +70,14 @@ object DeviceCalendarManager {
             val eventDao = db.eventDao()
 
             val contentResolver = context.contentResolver
+
+            // Signatures of events that already exist in a *visible* calendar.
+            // The same event is often exposed by several calendars/accounts
+            // (e.g. holiday calendars from multiple Google accounts); only the
+            // visible copy is imported so the list never shows it twice.
+            val visibleSignatures = eventDao.getEventsForVisibleCalendarsOnce()
+                .map { EventDeduplicator.signature(it) }
+                .toMutableSet()
 
             val projection = arrayOf(
                 CalendarContract.Calendars._ID,
@@ -119,22 +146,39 @@ object DeviceCalendarManager {
                     }
 
                     // 3. Fetch events for this calendar
-                    syncEventsForCalendar(context, deviceCalId, roomCalId, eventDao)
+                    syncEventsForCalendar(
+                        context,
+                        deviceCalId,
+                        roomCalId,
+                        eventDao,
+                        visibleSignatures,
+                        isVisible
+                    )
                 }
             }
 
+            // Remove rows that earlier versions duplicated, and cancel their alarms
+            val removedIds = EventRepository(eventDao, calendarDao).removeDuplicateEvents()
+            reminderCleanup(context, removedIds)
+
             // Reschedule reminders for newly synced events
-            com.kalendar.app.util.NotificationHelper.rescheduleAllUpcomingReminders(context)
+            NotificationHelper.rescheduleAllUpcomingReminders(context)
         } catch (e: Exception) {
             Log.e(TAG, "Error syncing device calendars", e)
         }
+    }
+
+    private fun reminderCleanup(context: Context, removedIds: List<Long>) {
+        removedIds.forEach { NotificationHelper.cancelEventReminder(context, it) }
     }
 
     private suspend fun syncEventsForCalendar(
         context: Context,
         deviceCalId: Long,
         roomCalId: Long,
-        eventDao: EventDao
+        eventDao: EventDao,
+        visibleSignatures: MutableSet<EventDeduplicator.Signature>,
+        isCalendarVisible: Boolean
     ) {
         val eventProjection = arrayOf(
             CalendarContract.Events._ID,
@@ -182,22 +226,26 @@ object DeviceCalendarManager {
 
                 val existing = eventDao.getEventByGoogleId(remoteId)
                 if (existing == null) {
-                    eventDao.insert(
-                        EventEntity(
-                            calendarId = roomCalId,
-                            googleEventId = remoteId,
-                            title = title,
-                            description = description,
-                            location = location,
-                            startTime = dtStart,
-                            endTime = dtEnd,
-                            isAllDay = isAllDay,
-                            timeZone = timeZone,
-                            reminder = ReminderTime.MINUTES_30,
-                            repeatRule = RepeatRule.NONE,
-                            pendingAction = PendingAction.NONE
-                        )
+                    val event = EventEntity(
+                        calendarId = roomCalId,
+                        googleEventId = remoteId,
+                        title = title,
+                        description = description,
+                        location = location,
+                        startTime = dtStart,
+                        endTime = dtEnd,
+                        isAllDay = isAllDay,
+                        timeZone = timeZone,
+                        reminder = ReminderTime.MINUTES_30,
+                        repeatRule = RepeatRule.NONE,
+                        pendingAction = PendingAction.NONE
                     )
+                    // Skip events already imported from another visible calendar/account
+                    val signature = EventDeduplicator.signature(event)
+                    if (signature !in visibleSignatures) {
+                        eventDao.insert(event)
+                        if (isCalendarVisible) visibleSignatures.add(signature)
+                    }
                 }
             }
         }

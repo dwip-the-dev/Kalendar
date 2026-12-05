@@ -37,6 +37,7 @@ import com.kalendar.app.ui.theme.BrandBlue
 import com.kalendar.app.ui.theme.frostedPill
 import com.kalendar.app.ui.theme.glassmorphic
 import com.kalendar.app.util.DateUtils
+import com.kalendar.app.util.withoutDuplicates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -126,7 +127,9 @@ fun DayViewScreen(
             val db = KalendarDatabase.getInstance(context)
             val startMillis = DateUtils.toEpochMillis(uiState.selectedDate, LocalTime.MIN)
             val endMillis = DateUtils.toEpochMillis(uiState.selectedDate, LocalTime.MAX)
-            val events = db.eventDao().getEventsForTimeRangeOnce(startMillis, endMillis)
+            val events = db.eventDao()
+                .getEventsForTimeRangeOnce(startMillis, endMillis)
+                .withoutDuplicates()
             withContext(Dispatchers.Main) {
                 currentDayEvents = events
             }

@@ -145,7 +145,9 @@ object NotificationHelper {
                 val now = System.currentTimeMillis()
                 val thirtyDaysLater = now + (30L * 24 * 60 * 60 * 1000L)
                 val db = KalendarDatabase.getInstance(context)
-                val upcomingEvents = db.eventDao().getEventsForTimeRangeOnce(now, thirtyDaysLater)
+                val upcomingEvents = db.eventDao()
+                    .getEventsForTimeRangeOnce(now, thirtyDaysLater)
+                    .withoutDuplicates()
 
                 Log.d(TAG, "Rescheduling reminders for ${upcomingEvents.size} upcoming events")
                 for (event in upcomingEvents) {

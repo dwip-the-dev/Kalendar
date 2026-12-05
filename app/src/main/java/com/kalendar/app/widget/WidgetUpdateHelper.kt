@@ -14,6 +14,7 @@ import com.kalendar.app.data.local.KalendarDatabase
 import com.kalendar.app.data.local.entity.EventEntity
 import com.kalendar.app.util.DateUtils
 import com.kalendar.app.util.ThemePreferences
+import com.kalendar.app.util.withoutDuplicates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -119,6 +120,7 @@ object WidgetUpdateHelper {
         val endMillis = DateUtils.toEpochMillis(yearMonth.atEndOfMonth().plusDays(1), LocalTime.MIN)
         val db = KalendarDatabase.getInstance(context)
         val events = db.eventDao().getEventsForTimeRangeOnce(startMillis, endMillis)
+            .withoutDuplicates()
         val daysWithEvents = events.map { DateUtils.toLocalDate(it.startTime).dayOfMonth }.toSet()
 
         // Draw month grid into high-DPI Bitmap
@@ -421,6 +423,7 @@ object WidgetUpdateHelper {
 
         val db = KalendarDatabase.getInstance(context)
         val events = db.eventDao().getEventsForTimeRangeOnce(startOfDay, endOfDay)
+            .withoutDuplicates()
             .sortedBy { it.startTime }
 
         // Draw Today's Events into high-DPI Bitmap (guaranteed to render on all launchers)

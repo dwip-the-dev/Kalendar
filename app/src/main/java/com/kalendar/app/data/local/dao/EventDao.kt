@@ -33,6 +33,17 @@ interface EventDao {
     @Query("SELECT * FROM events WHERE isDeleted = 0 ORDER BY startTime ASC")
     fun getAllEvents(): Flow<List<EventEntity>>
 
+    @Query("SELECT * FROM events WHERE isDeleted = 0 ORDER BY id ASC")
+    suspend fun getAllEventsOnce(): List<EventEntity>
+
+    @Query("""
+        SELECT * FROM events 
+        WHERE isDeleted = 0 
+        AND (calendarId = 0 OR calendarId IN (SELECT id FROM calendars WHERE isVisible = 1))
+        ORDER BY id ASC
+    """)
+    suspend fun getEventsForVisibleCalendarsOnce(): List<EventEntity>
+
     @Query("SELECT * FROM events WHERE id = :id")
     fun getEventById(id: Long): Flow<EventEntity?>
 
@@ -88,6 +99,9 @@ interface EventDao {
 
     @Query("DELETE FROM events WHERE isDeleted = 1 AND pendingAction = 'NONE'")
     suspend fun cleanupSyncedDeletes()
+
+    @Query("DELETE FROM events WHERE id IN (:ids)")
+    suspend fun hardDeleteAll(ids: List<Long>)
 
     @Upsert
     suspend fun upsert(event: EventEntity)
